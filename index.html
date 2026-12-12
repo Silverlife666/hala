@@ -125,9 +125,10 @@ const URL_HALA='https://hjadatjvyrjexgmicggi.supabase.co/functions/v1/hala-data'
    1.5.1 Etap 3: zamiast własnego odsetka odpadu „strata rolek” jak w Etapie 3 (braki pakowania + odrzucone rolki do rolek z Etapu 1), odpad komponentów jako liczba
    1.5.2 przy zleceniu „termin do ustalenia”, gdy zlecenie nie ma jeszcze daty terminu
    1.5.3 (bez opisu w poprzedniej historii)
+   1.6.3 Etap 3: „odrz.” → „odpad display”, „strata rolek” → „strata display” (jednostka: szt.), w korektach „Odpad display”
    1.6.2 zapotrzebowanie magazynu liczy tylko zlecenia z listy Etapu 1 (usunięte/testowe zlecenia z kopii Etapów 2–3 nie zawyżają już bobin)
    1.6.0 układ mobilny: podpisy etapów przy pasku zlecenia, KPI w dwóch kolumnach, większe przyciski; etykieta wydania MES */
-const MES_REL='2026.12.12',APP_VERSION='1.6.2',STALE_MIN=10,VER_EVERY=300000;
+const MES_REL='2026.12.12',APP_VERSION='1.6.3',STALE_MIN=10,VER_EVERY=300000;
 let data=null,at=0,showClosed=false,invMode=false,inv={};
 const INV_KEY='hala_inv_v1';
 try{inv=JSON.parse(localStorage.getItem(INV_KEY)||'{}')||{}}catch(e){inv={}}
@@ -151,14 +152,14 @@ function invBar(open){
  open.forEach(o=>{const r=inv[o.name]||{};if(r.wip1){cnt++;s1+=r.wip1.c-o.wip1}if(r.wip2){cnt++;s2+=r.wip2.c-o.wip2}});
  const sg=x=>x===0?'0':(x>0?'+':'−')+n(Math.abs(x));
  $('invtxt').textContent='Inwentaryzacja: policzono '+cnt+' z '+open.length*2+' pozycji · różnica WIP 1: '+sg(s1)+' · różnica WIP 2: '+sg(s2)+' (policzone − system)'}
-function corrTxt(o){const c=o.corr;if(!c)return'';const sg=x=>(x>0?'+':'−')+n(Math.abs(x)),p=[['Rolki',c.roll],['Pakowanie',c.packed],['Braki pak.',c.pack_waste],['Klejenie',c.glued],['Odrzuty',c.rejected]].filter(x=>+x[1]).map(x=>x[0]+' '+sg(x[1]));return p.length?`<small>korekty: ${esc(p.join(' · '))}</small>`:''}
+function corrTxt(o){const c=o.corr;if(!c)return'';const sg=x=>(x>0?'+':'−')+n(Math.abs(x)),p=[['Rolki',c.roll],['Pakowanie',c.packed],['Braki pak.',c.pack_waste],['Klejenie',c.glued],['Odpad display',c.rejected]].filter(x=>+x[1]).map(x=>x[0]+' '+sg(x[1]));return p.length?`<small>korekty: ${esc(p.join(' · '))}</small>`:''}
 const STG=[['e1','s1','Etap 1 · rolki'],['e2','s2','Etap 2 · pakowanie'],['e3','s3','Etap 3 · klejenie']];
 const dmy=s=>{const q=String(s).split('-');return q[2]+'.'+q[1]},sgn=x=>x===0?'0':(x>0?'+':'−')+n(Math.abs(x)),
 pc=x=>x.toLocaleString('pl-PL',{minimumFractionDigits:1,maximumFractionDigits:1}),
 dd=s=>new Date(s+'T12:00:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'});
 function wst(o,k){const w=o.waste&&o.waste[k],thr0=+data.waste_alert_pct||0;
  if(k==='e3'){const loss=(+o.pack_waste||0)+(+o.rejected||0),p=o.roll>0?loss/o.roll*100:0;
-  return(loss>0&&o.roll>0?`<div class="sm wst ${thr0>0&&p>thr0?'bad':''}">strata rolek ${pc(p)}% · ${n(loss)} rolek</div>`:'')+(w&&w.w>0?`<div class="sm">odpad komponentów ${n(w.w)} szt.</div>`:'')}
+  return(loss>0&&o.roll>0?`<div class="sm wst ${thr0>0&&p>thr0?'bad':''}">strata display ${pc(p)}% · ${n(loss)} szt.</div>`:'')+(w&&w.w>0?`<div class="sm">odpad komponentów ${n(w.w)} szt.</div>`:'')}
  if(!w||!(w.w>0))return'';const p=w.w/(w.q+w.w)*100,thr=+data.waste_alert_pct||0;
  return `<div class="sm wst ${thr>0&&p>thr?'bad':''}">odpad ${pc(p)}% · ${n(w.w)} szt.</div>`}
 function fcTxt(o){const f=o.forecast;if(o.closed)return'';
@@ -208,7 +209,7 @@ function render(){
   if(o.wip2<0)tags.push('pobrano do klejenia więcej niż spakowano');
   if(!o.in_e1)tags.push('brak na liście Etapu 1');
   return `<div class="o ${o.closed?'closed':''}"><div class="nm">${esc(o.name)}<small>${o.target?'cel '+n(o.target)+' szt.':'bez ilości docelowej'}${o.closed?' · zamknięte':''}</small>${corrTxt(o)}${fcTxt(o)}${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`
-  +bar('roll',o.roll,base,'',wst(o,'e1'))+wip(o.wip1,'a',o,'wip1')+bar('pack',o.packed,base,o.pack_waste?' · braki '+n(o.pack_waste):'',wst(o,'e2'))+wip(o.wip2,'b',o,'wip2')+bar('glue',o.glued_all??o.glued,base,[o.rejected?'odrz. '+n(o.rejected):'',o.glued_legacy?'w tym '+n(o.glued_legacy)+' poza WIP':''].filter(Boolean).map(t=>' · '+t).join(''),wst(o,'e3'))+`</div>`}).join(''):'<div class="empty">Brak zleceń do pokazania.</div>';
+  +bar('roll',o.roll,base,'',wst(o,'e1'))+wip(o.wip1,'a',o,'wip1')+bar('pack',o.packed,base,o.pack_waste?' · braki '+n(o.pack_waste):'',wst(o,'e2'))+wip(o.wip2,'b',o,'wip2')+bar('glue',o.glued_all??o.glued,base,[o.rejected?'odpad display '+n(o.rejected):'',o.glued_legacy?'w tym '+n(o.glued_legacy)+' poza WIP':''].filter(Boolean).map(t=>' · '+t).join(''),wst(o,'e3'))+`</div>`}).join(''):'<div class="empty">Brak zleceń do pokazania.</div>';
  $('upd').textContent='Dane z '+hm(at);invBar(open);renderAct();renderRs();renderMag();
 }
 async function load(){
