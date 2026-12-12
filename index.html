@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103967"><link rel="manifest" href="../../manifest.webmanifest"><link rel="icon" href="../../icons/mes-icon.svg" type="image/svg+xml"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(console.warn)</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#103967"><link rel="manifest" href="../../manifest.webmanifest"><link rel="icon" href="../../icons/mes-icon.svg" type="image/svg+xml"><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(console.warn)</script>
 <title>Hala · przegląd zleceń</title>
 <style>
 :root{--bg:#10161d;--panel:#18212b;--line:#26323f;--tx:#e9eef3;--mut:#8b9aa9;--roll:#5aa9e6;--pack:#f0b445;--glue:#4cd0a2;--bad:#ff6b5e}
@@ -67,6 +67,29 @@ main{padding:1vw 2vw 3vw}
 .wst{font-weight:600}.wst.bad{color:var(--bad)}
 .nm small.fc{color:var(--mut)}.nm small.fc.bad{color:var(--bad);font-weight:600}
 @media(max-width:900px){#act,.rg{grid-template-columns:1fr}.mh{display:none}.mr{grid-template-columns:1fr 1fr;gap:3vw}.mr .nm{grid-column:1/-1}.mr>:last-child{grid-column:1/-1}.head{display:none}.o{grid-template-columns:1fr 1fr;gap:3vw}.nm{grid-column:1/-1}}
+
+@media(max-width:700px){
+ body{overflow-x:hidden}
+ header{padding:12px max(12px,env(safe-area-inset-left));gap:10px}
+ .kpis{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
+ .meta{text-align:left;width:100%}
+ .meta button{min-height:44px;padding:.5em 1em}
+ main{padding:10px max(12px,env(safe-area-inset-left)) calc(70px + env(safe-area-inset-bottom))}
+ #warn,#invbar{padding:8px 12px}
+ .o>div:nth-child(2)::before,.o>div:nth-child(4)::before,.o>div:nth-child(6)::before,.o>div:nth-child(3)::before,.o>div:nth-child(5)::before,.mr>div:nth-child(2)::before,.mr>div:nth-child(3)::before,.mr>div:nth-child(4)::before{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-bottom:.25em;text-align:inherit;line-height:1.2}
+ .o>div:nth-child(2)::before{content:"Etap 1 · rolki"}
+ .o>div:nth-child(3)::before{content:"WIP 1"}
+ .o>div:nth-child(4)::before{content:"Etap 2 · pakowanie"}
+ .o>div:nth-child(5)::before{content:"WIP 2"}
+ .o>div:nth-child(6)::before{content:"Etap 3 · klejenie"}
+ .mr>div:nth-child(2)::before{content:"Bobina"}
+ .mr>div:nth-child(3)::before{content:"Stan [szt.]"}
+ .mr>div:nth-child(4)::before{content:"Potrzeba [szt.]"}
+ .inv input{min-height:44px;font-size:16px}
+ #mesNav .fab{width:38px;height:38px;font-size:17px;opacity:.8}
+}
+
+@media(max-width:700px){#mesNav{left:max(8px,env(safe-area-inset-left))!important;bottom:calc(8px + env(safe-area-inset-bottom))!important}#mesNav .fab{width:38px!important;height:38px!important;font-size:17px!important;opacity:.75}}
 </style></head><body>
 <header>
 <h1>Hala · stan zleceń <small id="ver"></small></h1>
@@ -100,8 +123,11 @@ const URL_HALA='https://hjadatjvyrjexgmicggi.supabase.co/functions/v1/hala-data'
    1.4.0 blok „Magazyn bobin”: stan, zapotrzebowanie zleceń otwartych i bilans (dane z bobbin-sync i stock-sync)
    1.5.0 pasek „Produkcja” (dziś / wczoraj / tydzień na etap, różnica do wczoraj), odsetek odpadu przy zleceniu z kolorem po przekroczeniu progu, przyczyny odpadu z 7 dni, prognoza ukończenia (z terminem, gdy zlecenie go ma), ostatni wpis i obsada zmiany
    1.5.1 Etap 3: zamiast własnego odsetka odpadu „strata rolek” jak w Etapie 3 (braki pakowania + odrzucone rolki do rolek z Etapu 1), odpad komponentów jako liczba
-   1.5.2 przy zleceniu „termin do ustalenia”, gdy zlecenie nie ma jeszcze daty terminu */
-const APP_VERSION='1.5.3',STALE_MIN=10,VER_EVERY=300000;
+   1.5.2 przy zleceniu „termin do ustalenia”, gdy zlecenie nie ma jeszcze daty terminu
+   1.5.3 (bez opisu w poprzedniej historii)
+   1.6.2 zapotrzebowanie magazynu liczy tylko zlecenia z listy Etapu 1 (usunięte/testowe zlecenia z kopii Etapów 2–3 nie zawyżają już bobin)
+   1.6.0 układ mobilny: podpisy etapów przy pasku zlecenia, KPI w dwóch kolumnach, większe przyciski; etykieta wydania MES */
+const MES_REL='2026.12.12',APP_VERSION='1.6.2',STALE_MIN=10,VER_EVERY=300000;
 let data=null,at=0,showClosed=false,invMode=false,inv={};
 const INV_KEY='hala_inv_v1';
 try{inv=JSON.parse(localStorage.getItem(INV_KEY)||'{}')||{}}catch(e){inv={}}
@@ -110,7 +136,7 @@ const $=id=>document.getElementById(id),n=x=>Math.round(x).toLocaleString('pl-PL
 esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
 hm=t=>new Date(t).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
 function bar(cls,val,base,extra,post){const p=base>0?Math.min(100,val/base*100):0;return `<div><div class="v">${n(val)} <em>${base>0?(val/base*100).toFixed(0)+'%':''}${extra||''}</em></div><div class="bar ${cls}"><i style="width:${p}%"></i></div>${post||''}</div>`}
-document.getElementById('ver').textContent='v'+APP_VERSION;document.title='Hala · przegląd zleceń · v'+APP_VERSION;
+document.getElementById('ver').textContent='v'+APP_VERSION+' · MES '+MES_REL;document.title='Hala · przegląd zleceń · v'+APP_VERSION+' · MES '+MES_REL;
 function invBlock(o,k){
  const rec=(inv[o.name]||{})[k],val=rec?rec.c:'';let d='';
  if(rec){const diff=rec.c-o[k],cls=diff===0?'ok':diff<0?'neg':'pos';
@@ -241,7 +267,7 @@ function magModel(){
  const used=(p,cp,ts)=>Object.values(B).filter(b=>b.p===p&&b.c===+cp&&b.t>ts).length;
  Object.values(lat).forEach(x=>{if((x.done||x.completed)!=='TAK'&&+x.remaining_m>0){const p=x.paper||'';R[p]=(R[p]||0)+(+x.remaining_m)}});
  const w=Math.min(Math.max((+c.waste||0)/100,0),.95);
- ((data&&data.orders)||[]).filter(h=>!h.closed&&h.target>0).forEach(h=>{
+ ((data&&data.orders)||[]).filter(h=>!h.closed&&h.target>0&&h.in_e1!==false).forEach(h=>{
   const left=Math.max(h.target-(+h.roll||0),0);if(left<=0)return;
   const od=M.orders.find(z=>z.name===h.name)||{},l=M.entries.filter(x=>x.order===h.name).at(-1)||{},
    pp=od.paper||l.paper||c.defPaper||c.papers[0]||'',cap=+od.cap||+(l.bobbin_m||l.capacity)||+c.caps[0]||3000,len=+od.len||+(l.roll_length_m||l.length)||+c.lengths[0]||6,
